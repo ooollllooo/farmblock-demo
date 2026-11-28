@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>farm block · 손으로 만나는 내 밭</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --ink:#1d1f27; --mid:#5d6270; --line:#e2e4e8;
+    --mint:#cdebe1; --lime:#ecf6aa; --coral:#f06e5f; --green:#3f9660;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:"Pretendard","Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif}
+  #view{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 40%,#fff 0%,#f1f4f2 55%,#e8eeea 100%);overflow:hidden}
+  .layer{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;will-change:transform,opacity}
+  #hero img{height:82vh;max-width:96vw;object-fit:contain;filter:drop-shadow(0 40px 40px rgba(40,60,40,.18));transform-origin:52% 64%}
+  #heroWrap{transform-origin:52% 62%;display:flex;align-items:center;justify-content:center}
+  #rows,#blight{overflow:hidden}
+  .box{position:relative;flex:none}
+  .box img.bg{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none}
+  /* 잎 영역 (이미지 좌표 1100x821 기준 % 로 환산한 다각형) */
+  :root{
+    --leaf: polygon(53.2% 48.8%,56.8% 42.6%,62.7% 37.5%,65.9% 40.2%,69.3% 39.6%,72.7% 36.3%,77.3% 38%,80.5% 43.8%,84.1% 60.3%,80% 64%,80% 70%,76.8% 76.1%,73.2% 88%,70% 84.7%,67.7% 74.6%,65% 68.2%,64.5% 61%,59.1% 65.8%,53.5% 71.3%,52.9% 63.3%,53.8% 53.6%);
+  }
+  #leafSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .35s}
+  #leafSvg polygon{fill:rgba(240,110,95,.08);stroke:#f06e5f;stroke-width:3;stroke-dasharray:10 8;vector-effect:non-scaling-stroke}
+  #leafSvg.on{opacity:1}
+  #leafSvg.active polygon{fill:rgba(205,235,225,.28);stroke:#7fe0b0;stroke-dasharray:none;stroke-width:4;filter:drop-shadow(0 0 10px #7fe0b0)}
+  #leafSvg.pulse polygon{animation:pulse 1.2s ease-in-out infinite}
+  @keyframes pulse{50%{stroke-opacity:.35}}
+  #cutImg{opacity:0;transition:opacity .9s .55s}
+  #cutImg.on{opacity:1}
+  #piece{position:absolute;inset:0;background-size:100% 100%;clip-path:var(--leaf);opacity:0}
+  #piece{transform-origin:68% 60%}
+  #piece.fall{animation:fall 1.3s cubic-bezier(.5,0,.9,.6) forwards}
+  @keyframes fall{0%{opacity:1;transform:none}15%{opacity:1;transform:rotate(-4deg) translateY(-1%)}70%{opacity:1}100%{opacity:0;transform:translate(19%,22%) rotate(62deg) scale(.7)}}
+  #piece.show{opacity:1}
+
+  /* 상단 */
+  #top{position:fixed;left:0;right:0;top:0;padding:22px 28px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+  .logo{font-weight:800;font-size:22px;letter-spacing:-.02em}
+  .logo i{display:inline-block;width:26px;height:20px;border-radius:7px;background:linear-gradient(135deg,var(--mint),var(--lime));vertical-align:-3px;margin:0 3px}
+  .pill{background:rgba(255,255,255,.85);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.9);box-shadow:0 6px 18px rgba(0,0,0,.08);border-radius:999px}
+  #stageChip{padding:8px 16px;font-size:13px;font-weight:700;pointer-events:none}
+  #stageChip.alert{color:var(--coral)}
+  #legend{position:fixed;left:24px;top:74px;padding:14px 18px;font-size:12px;line-height:1.9;font-weight:600;border-radius:20px}
+  #legend b{font-weight:800}
+  /* 줌 단계 표시 */
+  #prog{position:fixed;right:26px;top:50%;transform:translateY(-50%);width:44px;padding:14px 0;display:flex;flex-direction:column;align-items:center;gap:8px}
+  #prog .track{position:relative;width:6px;height:200px;border-radius:3px;background:#e4e7ea}
+  #prog .fill{position:absolute;left:0;bottom:0;width:100%;border-radius:3px;background:linear-gradient(0deg,var(--mint),var(--lime))}
+  #prog span{font-size:10px;color:var(--mid);font-weight:600}
+  /* 안내 */
+  #hint{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);padding:14px 22px 14px 14px;display:flex;align-items:center;gap:14px;max-width:92vw}
+  #hint .ico{width:46px;height:46px;border-radius:16px;background:linear-gradient(135deg,var(--mint),var(--lime));display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
+  #hint b{display:block;font-size:16px;font-weight:800}
+  #hint small{display:block;font-size:12px;color:var(--mid);margin-top:2px}
+  /* 카메라 */
+  #cam{position:fixed;left:22px;bottom:22px;width:210px;height:158px;border-radius:20px;overflow:hidden;background:#222;box-shadow:0 10px 28px rgba(0,0,0,.18)}
+  #cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  #cam .tag{position:absolute;left:8px;top:8px;z-index:2;font-size:10px;font-weight:700;color:#fff;background:rgba(0,0,0,.45);padding:3px 8px;border-radius:999px}
+  #startBox{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(246,247,249,.55);backdrop-filter:blur(6px);z-index:10}
+  #startBox .card{background:#fff;border-radius:28px;padding:30px 30px 26px;width:min(440px,90vw);box-shadow:0 20px 50px rgba(0,0,0,.12);text-align:center}
+  #startBox h1{font-size:24px;font-weight:800;margin-bottom:8px}
+  #startBox p{font-size:14px;color:var(--mid);line-height:1.6;margin-bottom:18px}
+  .steps{display:flex;gap:8px;margin-bottom:20px}
+  .steps div{flex:1;background:#f3f5f7;border-radius:16px;padding:12px 6px;font-size:12px;font-weight:700;line-height:1.5}
+  .steps em{display:block;font-style:normal;font-size:26px;margin-bottom:2px}
+  button{font-family:inherit;cursor:pointer;border:0}
+  .btn{width:100%;padding:16px;border-radius:999px;font-weight:800;font-size:15px;background:linear-gradient(90deg,var(--mint),var(--lime));color:var(--ink)}
+  .btn.ghost{background:#fff;border:1.5px solid var(--line);margin-top:8px}
+  #toast{position:fixed;left:50%;top:84px;transform:translate(-50%,-20px);padding:14px 22px;font-weight:800;font-size:15px;opacity:0;transition:.4s;pointer-events:none}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+  #tools{position:fixed;right:22px;bottom:34px;display:flex;gap:8px}
+  #tools button{padding:11px 16px;font-size:12px;font-weight:700;color:var(--ink)}
+  #err{position:fixed;left:50%;top:70px;transform:translateX(-50%);font-size:12px;color:var(--coral);font-weight:700;z-index:11}
+</style>
+</head>
+<body>
+<div id="view">
+  <div class="layer" id="hero"><div id="heroWrap"><img id="heroImg" alt="내 밭" src="./hero.png"></div></div>
+  <div class="layer" id="blight"><div class="box" id="blightBox">
+    <img class="bg" alt="" src="./blight.jpg">
+    <img class="bg" id="cutImg" alt="" src="./cut.jpg">
+    <svg id="leafSvg" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="53.2,48.8 56.8,42.6 62.7,37.5 65.9,40.2 69.3,39.6 72.7,36.3 77.3,38 80.5,43.8 84.1,60.3 80,64 80,70 76.8,76.1 73.2,88 70,84.7 67.7,74.6 65,68.2 64.5,61 59.1,65.8 53.5,71.3 52.9,63.3 53.8,53.6"/></svg>
+    <div id="piece"></div>
+  </div></div>
+</div>
+
+<div id="top">
+  <div class="logo">farm<i></i>block</div>
+  <div class="pill" id="stageChip">내 밭 · A-12</div>
+</div>
+
+<div id="legend" class="pill"></div>
+<div id="prog" class="pill"><span>잎</span><div class="track"><div class="fill" id="fill" style="height:0%"></div></div><span>밭</span></div>
+
+<div id="hint" class="pill"><div class="ico" id="hintIco">🤏</div><div><b id="hintT">엄지와 검지를 벌려 보세요</b><small id="hintS">손을 카메라에 보여 주면 시작돼요</small></div></div>
+
+<div id="cam"><div class="tag" id="camTag">카메라 (내 화면에서만 보여요)</div><video id="video" playsinline muted></video><canvas id="ov"></canvas></div>
+<div id="toast" class="pill"></div>
+<div id="tools"><button class="pill" id="btnReset">처음으로</button><button class="pill" id="btnBack" style="display:none">줌아웃</button></div>
+<div id="err"></div>
+
+<div id="startBox"><div class="card">
+  <h1>손으로 만나는 내 밭</h1>
+  <p>카메라로 손동작을 읽어서 밭을 확대해 봐요.<br>영상은 이 컴퓨터 안에서만 쓰이고 저장되지 않아요.</p>
+  <div class="steps"><div><em>🤏</em>벌려서<br>확대</div><div><em>🍅</em>토마토가<br>점점 커져요</div><div><em>✌️</em>가위로<br>싹둑</div></div>
+  <button class="btn" id="btnCam">카메라 켜고 시작하기</button>
+  <button class="btn ghost" id="btnMouse">카메라 없이 해보기 (마우스 휠 · 클릭)</button>
+</div></div>
+
+<script type="module">
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const lerp=(a,b,t)=>a+(b-a)*t;
+
+/* ---------- 상태 ---------- */
+const S={z:0,target:0,mode:'zoom',cut:false,snips:0,scissors:false,cutDone:false,hand:false,camOn:false,lastSnipAt:0,snipOpen:true};
+const NEED_SNIPS=2;
+
+/* ---------- 레이아웃: cover 크기 계산 ---------- */
+const IMG_W=2400,IMG_H=1792;
+function layout(){
+  const vw=innerWidth,vh=innerHeight,r=IMG_W/IMG_H;
+  let w=vw,h=vw/r;if(h<vh){h=vh;w=vh*r}
+  for(const id of ['blightBox']){const b=$(id);b.style.width=w+'px';b.style.height=h+'px'}
+}
+addEventListener('resize',layout);layout();
+$('piece').style.backgroundImage="url('./blight.jpg')";
+
+/* ---------- 렌더 ---------- */
+function render(){
+  if(S.cutDone&&!S.cut&&S.z<0.04){reset();smoothPinch=null;}   // 다 줄어들면 처음부터 다시
+  S.z+=(S.target-S.z)*0.16; if(Math.abs(S.target-S.z)<0.0005)S.z=S.target;
+  const z=S.z;
+  const hs=Math.exp(z*Math.log(5.2));
+  $('heroWrap').style.transform=`scale(${hs})`;
+  $('hero').style.opacity=1-sm(0.30,0.60,z);
+  const bs=lerp(1,1.28,clamp((z-0.5)/0.5,0,1));
+  $('blight').style.transformOrigin='68% 55%';
+  $('blight').style.transform=`scale(${bs})`;
+  $('blight').style.opacity=sm(0.30,0.60,z);
+  $('fill').style.height=(z*100)+'%';
+  updateText();
+  requestAnimationFrame(render);
+}
+let lastKey='';
+function setHint(ico,t,s,chip,alert){
+  const key=ico+t+s+chip+alert; if(key===lastKey)return; lastKey=key;
+  $('hintIco').textContent=ico;$('hintT').textContent=t;$('hintS').textContent=s;
+  $('stageChip').textContent=chip;$('stageChip').classList.toggle('alert',!!alert);
+}
+function updateText(){
+  const z=S.z, leaf=$('leafSvg');
+  const showLeaf=z>0.9&&!S.cutDone;
+  leaf.classList.toggle('on',showLeaf);
+  leaf.classList.toggle('active',showLeaf&&S.scissors);
+  leaf.classList.toggle('pulse',showLeaf&&!S.scissors);
+  $('btnBack').style.display=S.cut?'':'none';
+  if(S.cutDone){
+    if(S.cut) setHint('✅','잎마름병 잎을 잘라냈어요','번지는 걸 막았어요 · 팜트윈이 7일 동안 잎을 더 자주 살펴요','잘라내기 완료 · B-03');
+    else setHint('🤏','잘 잘라냈어요!','엄지와 검지를 모으면 다시 멀어져요 · 처음까지 줄이면 다시 시작해요','잘라내기 완료 · B-03');
+    return;
+  }
+  if(S.cut){
+    if(S.scissors) setHint('✌️','잎이 활성화됐어요','검지와 중지를 오므렸다 펴며 싹둑! ('+S.snips+'/'+NEED_SNIPS+')','잎마름병 의심 잎',true);
+    else setHint('✂️','이 잎에 병이 생겼어요','✌️ 검지와 중지를 펴서 가위 모양을 만들어 보세요 · 줌은 잠겨 있어서 안 줄어요','잎마름병 의심 잎',true);
+    return;
+  }
+  if(!S.hand&&!S.mouse) setHint('🖐️','손을 카메라에 보여 주세요','엄지와 검지를 벌리면 확대, 모으면 축소돼요','내 밭 · A-12');
+  else if(z<0.3) setHint('🤏','엄지와 검지를 벌려 보세요','벌릴수록 내 밭이 가까워져요','내 밭 · A-12');
+  else if(z<0.85) setHint('🍅','토마토가 보여요','조금만 더 벌려 보세요 · 모으면 다시 멀어져요','토마토 · D+52');
+  else setHint('🔍','거의 다 왔어요!','조금만 더 벌리면 잎 하나하나까지 보여요','가까이 보기');
+}
+
+/* ---------- 컷 모드 ---------- */
+function enterCut(){ if(S.cut)return; S.cut=true;S.target=1;S.mode='cut'; }
+function exitCut(){ S.cut=false;S.cutDone=S.cutDone;S.snips=0;S.scissors=false;S.target=0.8;}
+function doCut(){
+  if(S.cutDone)return;
+  S.cutDone=true;
+  $('piece').classList.add('show','fall');$('cutImg').classList.add('on');
+  $('leafSvg').classList.remove('on');
+  toast('싹둑! ✂️ 잎마름병 잎을 잘라냈어요');
+  setTimeout(()=>{S.cut=false;S.scissors=false;S.snips=0;},2200);   // 잠금 해제 → 다시 축소할 수 있어요
+}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2600)}
+function reset(){
+  S.z=S.target=0;S.cut=false;S.cutDone=false;S.snips=0;S.scissors=false;
+  $('piece').classList.remove('show','fall');$('cutImg').classList.remove('on');
+}
+$('legend').innerHTML='<b>손동작 안내</b><br>🤏 <b>엄지·검지 벌리기</b> = 확대<br>🤏 <b>모으기</b> = 축소<br>✌️ <b>가위 손</b> = 잎 자르기 (끝까지 확대하면)<br><span style="color:#5d6270;font-weight:500">끝까지 확대하면 줌이 잠겨서 안 줄어요</span>';
+$('btnReset').onclick=reset;
+$('btnBack').onclick=()=>{S.cut=false;S.snips=0;S.scissors=false;S.target=0.6};
+
+/* ---------- 마우스 / 키보드 대체 입력 ---------- */
+function useMouse(){
+  S.mouse=true;$('startBox').remove();$('cam').style.display='none';
+  addEventListener('wheel',e=>{ if(S.cut)return; S.target=clamp(S.target-e.deltaY*0.0012,0,1); },{passive:true});
+}
+$('btnMouse').onclick=useMouse;
+addEventListener('keydown',e=>{
+  if(e.key==='c'||e.key==='C'){ if(S.cut&&S.z>0.9){S.scissors=true;S.snips++;if(S.snips>=NEED_SNIPS)doCut();} }
+  if(e.key==='ArrowUp')S.target=clamp(S.target+0.08,0,1);
+  if(e.key==='ArrowDown')S.target=clamp(S.target-0.08,0,1);
+});
+$('leafSvg').parentElement.addEventListener('click',()=>{ if(S.cut&&S.z>0.9&&!S.cutDone){S.scissors=true;S.snips++;if(S.snips>=NEED_SNIPS)doCut();} });
+setInterval(()=>{ if(S.mouse&&S.z>0.97&&!S.cut&&!S.cutDone)enterCut(); },200);
+
+/* ---------- 손 인식 (MediaPipe Hand Landmarker) ---------- */
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function analyze(lm){
+  const palm=dist(lm[0],lm[9])||0.001;
+  const ext=(tip,pip)=>dist(lm[tip],lm[0])>dist(lm[pip],lm[0])*1.12;
+  const idx=ext(8,6),mid=ext(12,10),ring=ext(16,14),pink=ext(20,18);
+  const pinch=dist(lm[4],lm[8])/palm;        // 엄지-검지 거리 (손 크기 대비)
+  const vSep=dist(lm[8],lm[12])/palm;
+  const scissors=idx&&mid&&!ring&&!pink;
+  return {pinch,vSep,scissors};
+}
+const PINCH_MIN=0.30, PINCH_MAX=1.00;          // 이 범위를 0~1 확대로 바꿔요 (작을수록 조금만 벌려도 확대)
+let smoothPinch=null;
+function onHands(hands){
+  S.hand=hands.length>0;
+  if(!S.hand)return;
+  const a=analyze(hands[0].lm);
+  if(S.cut){                                   // 최대 확대에서는 줌이 잠겨요
+    S.scissors=a.scissors;
+    if(a.scissors&&!S.cutDone){
+      const now=performance.now();
+      if(S.snipOpen&&a.vSep<0.26&&now-S.lastSnipAt>250){S.snips++;S.lastSnipAt=now;S.snipOpen=false;if(S.snips>=NEED_SNIPS)doCut();}
+      if(!S.snipOpen&&a.vSep>0.5)S.snipOpen=true;
+    }
+    return;
+  }
+  if(a.scissors)return;                         // 가위 손은 줌에 쓰지 않음
+  smoothPinch=smoothPinch==null?a.pinch:lerp(smoothPinch,a.pinch,0.35);
+  S.target=clamp((smoothPinch-PINCH_MIN)/(PINCH_MAX-PINCH_MIN),0,1);
+  if(!S.cutDone&&S.target>0.92&&S.z>0.85)enterCut();
+}
+function drawHands(list){
+  const c=$('ov'),ctx=c.getContext('2d');c.width=c.clientWidth;c.height=c.clientHeight;ctx.clearRect(0,0,c.width,c.height);
+  const vw=$('video').videoWidth||640,vh=$('video').videoHeight||480,cw=c.width,ch=c.height,sc=Math.max(cw/vw,ch/vh);
+  const ox=(cw-vw*sc)/2,oy=(ch-vh*sc)/2;
+  ctx.fillStyle='#7fe0b0';
+  for(const h of list)for(const p of h.lm){ctx.beginPath();ctx.arc(p.x*vw*sc+ox,p.y*vh*sc+oy,3,0,7);ctx.fill()}
+}
+async function startCamera(){
+  $('btnCam').textContent='불러오는 중…';
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'},audio:false});
+    const v=$('video');v.srcObject=stream;await v.play();
+    const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const fs=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const lm=await vision.HandLandmarker.createFromOptions(fs,{
+      baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},
+      runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:0.5,minTrackingConfidence:0.5});
+    $('startBox').remove();S.camOn=true;
+    let lastT=-1,lastF=performance.now();
+    const loop=()=>{
+      if(v.currentTime!==lastT){
+        lastT=v.currentTime;
+        const now=performance.now(),dt=Math.min(0.1,(now-lastF)/1000);lastF=now;
+        const r=lm.detectForVideo(v,now);
+        const hands=(r.landmarks||[]).map((l,i)=>{
+          const name=(r.handednesses&&r.handednesses[i]&&r.handednesses[i][0].categoryName)||'Right';
+          return {lm:l,side:name==='Left'?'right':'left'};   // 화면을 뒤집지 않은 영상이라 MediaPipe 라벨과 반대
+        });
+        onHands(hands);drawHands(hands);
+        $('camTag').textContent=hands.length?'카메라 · 손 인식됨':'카메라 · 손이 안 보여요';
+      }
+      requestAnimationFrame(loop);
+    };
+    loop();
+  }catch(e){
+    console.error(e);
+    $('err').textContent='카메라를 켤 수 없어요: '+(e.message||e)+' — 마우스로 해볼 수 있어요';
+    $('btnCam').textContent='카메라 켜고 시작하기';
+  }
+}
+$('btnCam').onclick=startCamera;
+/* 디버그/미리보기: ?z=0.5 처럼 주소 뒤에 붙이면 그 단계로 바로 열려요 */
+const qz=new URLSearchParams(location.search).get('z');
+if(qz!==null){useMouse();S.z=S.target=parseFloat(qz);if(S.z>=0.97)enterCut();if(new URLSearchParams(location.search).get('cut')==='1'){S.scissors=true;doCut()}}
+render();
+</script>
+</body>
+</html>
